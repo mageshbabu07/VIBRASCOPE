@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated VibraScope operator profile and preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["technician", "owner", "researcher"] },
+        "unit": { "type": "string", "enum": ["m/s2", "g", "mm/s"] },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "retentionDays": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "role", "unit", "theme", "retentionDays", "createdAt", "updatedAt"]
+    },
+    "Asset": {
+      "title": "Asset",
+      "description": "Registered industrial machine or rotating equipment unit.",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "machineName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "machineType": { "type": "string", "enum": ["Motors", "Pumps", "Fans", "Compressors", "Other rotating equipment"] },
+        "manufacturer": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 80 },
+        "ratedRpm": { "type": "number" },
+        "powerKw": { "type": "number" },
+        "loadCondition": { "type": "string", "maxLength": 120 },
+        "mountingType": { "type": "string", "maxLength": 80 },
+        "activeBaselineId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetId", "ownerId", "machineName", "machineType", "manufacturer", "model", "loadCondition", "mountingType", "createdAt", "updatedAt"]
+    },
+    "Dataset": {
+      "title": "Dataset",
+      "description": "Metadata and Stage 1 validation record for an uploaded or synthetic CSV vibration recording.",
+      "type": "object",
+      "properties": {
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "storagePath": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "isSynthetic": { "type": "boolean" },
+        "samplingFrequency": { "type": "number" },
+        "measurementUnit": { "type": "string", "enum": ["m/s2", "g", "mm/s"] },
+        "axis": { "type": "string", "enum": ["X", "Y", "Z", "Magnitude"] },
+        "sampleCount": { "type": "integer" },
+        "durationSeconds": { "type": "number" },
+        "validationStatus": { "type": "object" },
+        "uploadDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["datasetId", "ownerId", "assetId", "fileName", "storagePath", "isSynthetic", "samplingFrequency", "measurementUnit", "axis", "sampleCount", "durationSeconds", "validationStatus", "uploadDate"]
+    },
+    "AnalysisRun": {
+      "title": "AnalysisRun",
+      "description": "Completed deterministic DSP, FFT, Ramanujan periodicity, and anomaly detection run.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "datasetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "machineName": { "type": "string", "maxLength": 120 },
+        "fileName": { "type": "string", "maxLength": 255 },
+        "isSynthetic": { "type": "boolean" },
+        "samplingFrequency": { "type": "number" },
+        "measurementUnit": { "type": "string", "enum": ["m/s2", "g", "mm/s"] },
+        "axis": { "type": "string", "enum": ["X", "Y", "Z", "Magnitude"] },
+        "preprocessingConfig": { "type": "object" },
+        "statisticalFeatures": { "type": "object" },
+        "fftResults": { "type": "object" },
+        "ramanujanResults": { "type": "object" },
+        "downsampledWaveform": { "type": "object" },
+        "baselineId": { "type": "string", "maxLength": 128 },
+        "anomalyResults": { "type": "object" },
+        "aiExplanation": { "type": "object" },
+        "analysisStatus": { "type": "string", "enum": ["completed", "failed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["analysisId", "ownerId", "datasetId", "assetId", "machineName", "fileName", "isSynthetic", "samplingFrequency", "measurementUnit", "axis", "preprocessingConfig", "statisticalFeatures", "fftResults", "ramanujanResults", "downsampledWaveform", "anomalyResults", "analysisStatus", "createdAt"]
+    },
+    "Baseline": {
+      "title": "Baseline",
+      "description": "Robust baseline distribution (median and MAD) computed from multiple healthy runs for an asset.",
+      "type": "object",
+      "properties": {
+        "baselineId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "baselineMeasurements": { "type": "array" },
+        "featureStatistics": { "type": "object" },
+        "referencePeaks": { "type": "array" },
+        "numberOfSamples": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["baselineId", "assetId", "ownerId", "baselineMeasurements", "featureStatistics", "referencePeaks", "numberOfSamples", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Generated engineering inspection report metadata.",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "analysisId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reportPath": { "type": "string", "maxLength": 255 },
+        "format": { "type": "string", "enum": ["pdf", "csv"] },
+        "generatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "analysisId", "assetId", "ownerId", "reportPath", "format", "generatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile and application preferences."
+    },
+    "/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/Asset" },
+      "description": "Owner-isolated industrial rotating machinery assets."
+    },
+    "/datasets/{datasetId}": {
+      "schema": { "$ref": "#/entities/Dataset" },
+      "description": "CSV dataset metadata and validation results (raw arrays stay off Firestore)."
+    },
+    "/analysisRuns/{analysisId}": {
+      "schema": { "$ref": "#/entities/AnalysisRun" },
+      "description": "Computed DSP, FFT, Ramanujan periodicity, and anomaly runs."
+    },
+    "/baselines/{baselineId}": {
+      "schema": { "$ref": "#/entities/Baseline" },
+      "description": "Historical baseline feature statistics per machine."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Exported PDF and CSV report records."
+    }
+  }
+}

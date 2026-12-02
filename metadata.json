@@ -1,0 +1,6 @@
+{
+  "name": "VibraScope",
+  "description": "Intelligent vibration signal analysis, periodicity detection, and baseline anomaly comparison platform for rotating machinery.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

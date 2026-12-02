@@ -1,0 +1,266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUser(data) {
+      return data.keys().hasAll(['userId', 'name', 'email', 'role', 'unit', 'theme', 'retentionDays', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'name', 'email', 'role', 'unit', 'theme', 'retentionDays', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role in ['technician', 'owner', 'researcher']
+        && data.unit in ['m/s2', 'g', 'mm/s']
+        && data.theme in ['dark', 'light']
+        && data.retentionDays is int && data.retentionDays >= 30 && data.retentionDays <= 3650
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Asset
+    function isValidAsset(data) {
+      return data.keys().hasAll(['assetId', 'ownerId', 'machineName', 'machineType', 'manufacturer', 'model', 'loadCondition', 'mountingType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['assetId', 'ownerId', 'machineName', 'machineType', 'manufacturer', 'model', 'ratedRpm', 'powerKw', 'loadCondition', 'mountingType', 'activeBaselineId', 'createdAt', 'updatedAt'])
+        && isValidId(data.assetId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.machineName is string && data.machineName.size() >= 1 && data.machineName.size() <= 120
+        && data.machineType in ['Motors', 'Pumps', 'Fans', 'Compressors', 'Other rotating equipment']
+        && data.manufacturer is string && data.manufacturer.size() <= 80
+        && data.model is string && data.model.size() <= 80
+        && (!('ratedRpm' in data) || data.ratedRpm == null || (data.ratedRpm is number && data.ratedRpm >= 0 && data.ratedRpm <= 100000))
+        && (!('powerKw' in data) || data.powerKw == null || (data.powerKw is number && data.powerKw >= 0 && data.powerKw <= 100000))
+        && data.loadCondition is string && data.loadCondition.size() <= 120
+        && data.mountingType is string && data.mountingType.size() <= 80
+        && (!('activeBaselineId' in data) || data.activeBaselineId == null || isValidId(data.activeBaselineId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Dataset
+    function isValidDataset(data) {
+      return data.keys().hasAll(['datasetId', 'ownerId', 'assetId', 'fileName', 'storagePath', 'isSynthetic', 'samplingFrequency', 'measurementUnit', 'axis', 'sampleCount', 'durationSeconds', 'validationStatus', 'uploadDate'])
+        && data.keys().hasOnly(['datasetId', 'ownerId', 'assetId', 'fileName', 'storagePath', 'isSynthetic', 'samplingFrequency', 'measurementUnit', 'axis', 'sampleCount', 'durationSeconds', 'validationStatus', 'uploadDate'])
+        && isValidId(data.datasetId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.assetId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 255
+        && data.isSynthetic is bool
+        && data.samplingFrequency is number && data.samplingFrequency > 0 && data.samplingFrequency <= 500000
+        && data.measurementUnit in ['m/s2', 'g', 'mm/s']
+        && data.axis in ['X', 'Y', 'Z', 'Magnitude']
+        && data.sampleCount is int && data.sampleCount >= 1 && data.sampleCount <= 500000
+        && data.durationSeconds is number && data.durationSeconds >= 0
+        && data.validationStatus is map
+        && data.validationStatus.keys().hasAll(['status', 'missingCount', 'timestampJitterPct', 'clippingDetected', 'messages'])
+        && data.validationStatus.status in ['valid', 'warning', 'rejected']
+        && data.validationStatus.missingCount is int && data.validationStatus.missingCount >= 0
+        && data.validationStatus.timestampJitterPct is number && data.validationStatus.timestampJitterPct >= 0
+        && data.validationStatus.clippingDetected is bool
+        && data.validationStatus.messages is list && data.validationStatus.messages.size() <= 20
+        && data.uploadDate is timestamp;
+    }
+
+    // Validation Blueprint: AnalysisRun
+    function isValidAnalysisRun(data) {
+      return data.keys().hasAll(['analysisId', 'ownerId', 'datasetId', 'assetId', 'machineName', 'fileName', 'isSynthetic', 'samplingFrequency', 'measurementUnit', 'axis', 'preprocessingConfig', 'statisticalFeatures', 'fftResults', 'ramanujanResults', 'downsampledWaveform', 'anomalyResults', 'analysisStatus', 'createdAt'])
+        && data.keys().hasOnly(['analysisId', 'ownerId', 'datasetId', 'assetId', 'machineName', 'fileName', 'isSynthetic', 'samplingFrequency', 'measurementUnit', 'axis', 'preprocessingConfig', 'statisticalFeatures', 'fftResults', 'ramanujanResults', 'downsampledWaveform', 'baselineId', 'anomalyResults', 'aiExplanation', 'analysisStatus', 'createdAt'])
+        && isValidId(data.analysisId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.datasetId)
+        && isValidId(data.assetId)
+        && data.machineName is string && data.machineName.size() >= 1 && data.machineName.size() <= 120
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 255
+        && data.isSynthetic is bool
+        && data.samplingFrequency is number && data.samplingFrequency > 0
+        && data.measurementUnit in ['m/s2', 'g', 'mm/s']
+        && data.axis in ['X', 'Y', 'Z', 'Magnitude']
+        && data.preprocessingConfig is map
+        && data.statisticalFeatures is map
+        && data.fftResults is map
+        && data.ramanujanResults is map
+        && data.downsampledWaveform is map
+        && (!('baselineId' in data) || data.baselineId == null || isValidId(data.baselineId))
+        && data.anomalyResults is map
+        && (!('aiExplanation' in data) || data.aiExplanation == null || data.aiExplanation is map)
+        && data.analysisStatus in ['completed', 'failed']
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Baseline
+    function isValidBaseline(data) {
+      return data.keys().hasAll(['baselineId', 'assetId', 'ownerId', 'baselineMeasurements', 'featureStatistics', 'referencePeaks', 'numberOfSamples', 'createdAt'])
+        && data.keys().hasOnly(['baselineId', 'assetId', 'ownerId', 'baselineMeasurements', 'featureStatistics', 'referencePeaks', 'numberOfSamples', 'createdAt'])
+        && isValidId(data.baselineId)
+        && isValidId(data.assetId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.baselineMeasurements is list && data.baselineMeasurements.size() >= 1 && data.baselineMeasurements.size() <= 20
+        && data.baselineMeasurements[0] is string
+        && data.featureStatistics is map
+        && data.referencePeaks is list && data.referencePeaks.size() <= 20
+        && data.numberOfSamples is int && data.numberOfSamples >= 1 && data.numberOfSamples <= 20
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: Report
+    function isValidReport(data) {
+      return data.keys().hasAll(['reportId', 'analysisId', 'assetId', 'ownerId', 'reportPath', 'format', 'generatedAt'])
+        && data.keys().hasOnly(['reportId', 'analysisId', 'assetId', 'ownerId', 'reportPath', 'format', 'generatedAt'])
+        && isValidId(data.reportId)
+        && isValidId(data.analysisId)
+        && isValidId(data.assetId)
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.reportPath is string && data.reportPath.size() >= 1 && data.reportPath.size() <= 255
+        && data.format in ['pdf', 'csv']
+        && data.generatedAt is timestamp;
+    }
+
+    // Users collection (strict PII isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().userId == existing().userId
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'unit', 'theme', 'retentionDays', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Assets collection
+    match /assets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(assetId)
+        && isValidAsset(incoming())
+        && incoming().assetId == assetId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isValidId(assetId)
+        && isValidAsset(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().assetId == existing().assetId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['machineName', 'machineType', 'manufacturer', 'model', 'ratedRpm', 'powerKw', 'loadCondition', 'mountingType', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['activeBaselineId', 'updatedAt'])
+            && (
+              incoming().activeBaselineId == null
+              || (
+                exists(/databases/$(database)/documents/baselines/$(incoming().activeBaselineId))
+                && get(/databases/$(database)/documents/baselines/$(incoming().activeBaselineId)).data.ownerId == request.auth.uid
+              )
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(assetId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Datasets collection
+    match /datasets/{datasetId} {
+      allow get: if isSignedIn() && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(datasetId)
+        && isValidDataset(incoming())
+        && incoming().datasetId == datasetId
+        && incoming().uploadDate == request.time
+        && exists(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && get(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(datasetId) && existing().ownerId == request.auth.uid;
+    }
+
+    // AnalysisRuns collection
+    match /analysisRuns/{analysisId} {
+      allow get: if isSignedIn() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(analysisId)
+        && isValidAnalysisRun(incoming())
+        && incoming().analysisId == analysisId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && get(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/datasets/$(incoming().datasetId))
+        && get(/databases/$(database)/documents/datasets/$(incoming().datasetId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(analysisId)
+        && isValidAnalysisRun(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().analysisStatus == 'completed'
+        && incoming().ownerId == existing().ownerId
+        && incoming().assetId == existing().assetId
+        && incoming().datasetId == existing().datasetId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['aiExplanation']);
+      allow delete: if isVerifiedUser() && isValidId(analysisId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Baselines collection
+    match /baselines/{baselineId} {
+      allow get: if isSignedIn() && isValidId(baselineId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(baselineId)
+        && isValidBaseline(incoming())
+        && incoming().baselineId == baselineId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/assets/$(incoming().assetId))
+        && get(/databases/$(database)/documents/assets/$(incoming().assetId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(baselineId) && existing().ownerId == request.auth.uid;
+    }
+
+    // Reports collection
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().generatedAt == request.time
+        && exists(/databases/$(database)/documents/analysisRuns/$(incoming().analysisId))
+        && get(/databases/$(database)/documents/analysisRuns/$(incoming().analysisId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(reportId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}
